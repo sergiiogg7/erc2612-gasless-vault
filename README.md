@@ -1,15 +1,15 @@
 # ERC-2612 Gasless Vault
 
-![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636) ![Foundry](https://img.shields.io/badge/Foundry-1.7.1-orange) ![Tests](https://img.shields.io/badge/tests-24-brightgreen) ![License](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/sergiiogg7/erc2612-gasless-vault/actions/workflows/test.yml/badge.svg)](https://github.com/sergiiogg7/erc2612-gasless-vault/actions/workflows/test.yml) ![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636) ![Foundry](https://img.shields.io/badge/Foundry-1.7.1-orange) ![Tests](https://img.shields.io/badge/tests-50-brightgreen) ![Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen) ![License](https://img.shields.io/badge/license-MIT-blue)
 
-A token vault that users can operate with off-chain signatures: the user signs, and anyone else (a relayer) sends the transaction and pays the gas.
+A token vault that users can operate with off-chain signatures: the user signs, and anyone else (a relayer) sends the transaction and pays the gas. The [viem client](client/src/demo.ts) deposits and withdraws for a user that holds **zero ETH**.
 
-> **Status:** work in progress, **not audited** and not meant to hold real funds. The contracts have known issues, listed in [`SECURITY.md`](SECURITY.md).
+> **Status:** educational project, **not audited** and not meant to hold real funds. Accepted limitations are listed in [`SECURITY.md`](SECURITY.md). Not deployed on a public network.
 
 ## Contracts
 
 - **[`PermitToken`](src/PermitToken.sol)**: an ERC-20 with ERC-2612 `permit`, based on OpenZeppelin `ERC20Permit`.
-- **[`GaslessVault`](src/GaslessVault.sol)**: holds the token and keeps a balance per depositor.
+- **[`GaslessVault`](src/GaslessVault.sol)**: holds that token and keeps a balance per depositor.
 
 | Vault function | Who sends the transaction | What the owner signs |
 |---|---|---|
@@ -26,62 +26,76 @@ A token vault that users can operate with off-chain signatures: the user signs, 
        | sign Permit(owner, vault, amount, nonce, deadline)                <- domain = the TOKEN
        |------ signature ------>|
        |                        |-- depositWithPermit --->|
+       |                        |                         | vaultBalanceOf[owner] += amount
        |                        |                         |------------ permit ----------->|  checks signer, sets allowance
        |                        |                         |--------- transferFrom -------->|  moves the tokens
-       |                        |                         | vaultBalanceOf[owner] += amount
 ```
 
-The ERC-2612 signature replaces the `approve` transaction. The owner needs no ETH.
+The ERC-2612 signature replaces the `approve` transaction, and the owner needs no ETH.
 
 **Known limitation:** someone who copies the signature can send the `permit` to the token first and make this call revert. No funds are at risk. See [`SECURITY.md`](SECURITY.md).
 
-## Usage example
-
-**1. Gasless deposit.** The owner signs this typed data off-chain:
+## What is signed
 
 ```text
-domain:  { name: <token name>, version: "1", chainId, verifyingContract: <token> }
-Permit:  { owner, spender: <vault>, value: amount, nonce: token.nonces(owner), deadline }
+domain:                { name: <token name>, version: "1", chainId, verifyingContract: <token> }
+Permit:                { owner, spender: <vault>, value: amount, nonce: token.nonces(owner), deadline }
+
+domain:                { name: "GaslessVault", version: "1", chainId, verifyingContract: <vault> }
+WithdrawAuthorization: { owner, to, amount, nonce: vault.nonces(owner), deadline }
 ```
 
-The relayer sends it:
+The relayer sends the signatures:
 
 ```solidity
 vault.depositWithPermit(owner, amount, deadline, v, r, s);
-```
-
-**2. Gasless withdrawal.** The owner signs a second message, with the vault as verifying contract:
-
-```text
-domain:                 { name: "GaslessVault", version: "1", chainId, verifyingContract: <vault> }
-WithdrawAuthorization:  { owner, to, amount, nonce: vault.nonces(owner), deadline }
-```
-
-The relayer sends it:
-
-```solidity
 vault.withdrawBySig(owner, to, amount, deadline, v, r, s);
 ```
 
-Both flows can be run as tests, which build the digests and sign them with `vm.sign`:
+## Run it end to end
 
-```shell
-forge test --match-test "test_depositWithPermitViaRelayer|test_withdrawBySigTransfersTokens" -vvvv
-```
-
-## Build and test
+Requires Foundry and Node.js.
 
 ```shell
 git clone --recurse-submodules https://github.com/sergiiogg7/erc2612-gasless-vault.git
 cd erc2612-gasless-vault
-forge build
-forge test
+
+# terminal 1
+anvil
+
+# terminal 2: deploy, then copy the printed TOKEN and VAULT addresses
+forge script script/LocalDeploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+
+cd client
+npm install
+TOKEN=0x... VAULT=0x... npm run demo
 ```
 
-## Pending
+The demo deposits and withdraws through the relayer, checks that the user spent no ETH, and shows the rejected cases: replay, changed recipient, wrong signer, expired and cancelled authorizations, and the front-run `permit`.
 
-- Unit, fuzz and invariant tests up to full coverage.
-- Deploy scripts and a viem client for signing and relaying.
+## Build and test
+
+```shell
+forge build
+forge test                         # 50 tests
+FOUNDRY_PROFILE=ci forge test      # exhaustive fuzz and invariants
+forge coverage --no-match-coverage "script|test" --report summary
+```
+
+| Suite | Contents |
+|---|---|
+| [`test/unit`](test/unit) | Every function, custom error and event; signature replay across contracts and chains; malleable signatures; reentrancy on the four functions that move funds |
+| [`test/fuzz`](test/fuzz) | Amounts, deadlines and signing keys |
+| [`test/invariant`](test/invariant) | The vault holds exactly the sum of balances plus direct transfers; balances and nonces match an independent record |
+
+## Deploy
+
+Copy `.env.example` to `.env`, fill it in, and run:
+
+```shell
+source .env
+forge script script/Deploy.s.sol --rpc-url $SEPOLIA_RPC_URL --broadcast
+```
 
 ## License
 

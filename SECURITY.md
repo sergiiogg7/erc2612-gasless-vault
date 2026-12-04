@@ -2,7 +2,7 @@
 
 ## Status
 
-**Not audited.** Work in progress: the contracts have known issues and accepted limitations (listed below) and are not meant to hold real funds. Nothing is deployed on a public network.
+**Not audited.** Educational project with accepted limitations (below), not meant to hold real funds. Nothing is deployed on a public network.
 
 ## Measures in place
 
@@ -17,10 +17,15 @@
 | Checks, Effects, Interactions: state is updated and events are emitted before external calls | `deposit`, `depositWithPermit`, `withdraw`, `withdrawBySig` |
 | `SafeERC20` for every token transfer | `GaslessVault` |
 | `nonReentrant` on every function that moves funds | `deposit`, `depositWithPermit`, `withdraw`, `withdrawBySig` |
+| Zero address rejected | Constructor and the recipient of both withdrawals |
 
 ## Invariants
 
-- The vault's token balance covers the sum of all `vaultBalanceOf`. It can be larger, because anyone can send tokens to the vault with a plain `transfer`. **No invariant test checks this yet.**
+Checked with a handler in [`test/invariant`](test/invariant):
+
+- The vault's token balance equals the sum of all `vaultBalanceOf` plus the tokens sent to it with a plain `transfer`.
+- Each balance equals what that account deposited minus what it withdrew.
+- The vault nonce advances once per signed withdrawal or cancellation, and for nothing else.
 
 ## Design notes
 
@@ -28,16 +33,16 @@
 - `withdrawBySig` can be submitted by anyone. The signer fixes the recipient and the amount.
 - The relayer receives no fee.
 
-## Known issues
+## Issues found and their status
 
 | # | Issue | Impact | Status |
 |---|---|---|---|
 | 1 | `depositWithPermit` reverts if someone sends the same `permit` to the token first (front-running) | The deposit is blocked; no funds are lost | Accepted limitation (see below) |
 | 2 | A `Permit` signature for the vault authorizes an allowance, but whoever holds it can also decide to execute the deposit through `depositWithPermit` | Tokens are deposited, credited to the owner, with a signature that does not say "deposit" | Accepted limitation (see below) |
-| 3 | The return value of `transfer` and `transferFrom` is not checked (no `SafeERC20`) | No impact with `PermitToken`, the only supported token, which reverts on failure | Fixed: `SafeERC20` |
-| 4 | No `ReentrancyGuard` | No known exploit: `PermitToken` has no transfer callbacks | Fixed: `nonReentrant` |
-| 5 | No function to cancel a signed `WithdrawAuthorization` | The owner can only invalidate it by using that nonce with another authorization | Fixed: `cancelNonce` |
-| 6 | The constructor does not reject the zero address as token | A wrong deployment produces an unusable vault | Open |
+| 3 | The return value of `transfer` and `transferFrom` was not checked | No impact with `PermitToken`, which reverts on failure | Fixed: `SafeERC20` |
+| 4 | No reentrancy guard | No known exploit: `PermitToken` has no transfer callbacks | Fixed: `nonReentrant` |
+| 5 | No function to cancel a signed `WithdrawAuthorization` | It could only be invalidated by using the nonce with another authorization | Fixed: `cancelNonce` |
+| 6 | The zero address was accepted as token and as withdrawal recipient | A wrong deployment produced an unusable vault; a transfer to zero failed with the token's error | Fixed: `ZeroAddress` |
 
 ## Accepted limitations of `depositWithPermit` (issues 1 and 2)
 
@@ -49,11 +54,15 @@ The function lets a relayer deposit with a single `Permit` signature, and the va
 
 ## Other limitations
 
+- The vault is written for `PermitToken` only. Other tokens are not supported.
 - A signed `Permit` cannot be cancelled through the vault: its nonce belongs to the token.
 - `cancelNonce` can itself be front-run by whoever holds the signature: the withdrawal executes first.
-- The vault is written for `PermitToken` only. Other tokens are not supported.
 - Only externally owned accounts can sign: contract wallets (ERC-1271) are not supported.
 - Tokens sent to the vault with a plain `transfer` cannot be recovered.
+
+## Static analysis
+
+Slither runs in CI and fails on low severity or higher. Three findings are silenced inline, each with its reason: `arbitrary-send-erc20-permit` (the permit proves the owner's signature), `timestamp` (deadline) and `naming-convention` (`DOMAIN_SEPARATOR`).
 
 ## Reporting a vulnerability
 
