@@ -324,6 +324,33 @@ contract EIP712Test is Test {
         vault.withdrawBySig(ALICE, BOB, 100e18, deadline, v, r, s);
     }
 
+    /// @notice A cancelled nonce invalidates a withdrawal that was already signed
+    function test_RevertWhen_WithdrawSignatureWasCancelled() public {
+        _depositToVault(ALICE, ALICE_PK, 500e18);
+        uint256 deadline = block.timestamp + 1 hours;
+        (uint8 v, bytes32 r, bytes32 s) = _signWithdraw(ALICE, ALICE_PK, BOB, 100e18, 0, deadline);
+
+        vm.prank(ALICE);
+        vault.cancelNonce();
+
+        vm.expectRevert(GaslessVault.InvalidWithdrawSignature.selector);
+        vault.withdrawBySig(ALICE, BOB, 100e18, deadline, v, r, s);
+        assertEq(vault.vaultBalanceOf(ALICE), 500e18);
+    }
+
+    /// @notice Cancelling emits the cancelled nonce and leaves the token's nonce alone
+    function test_cancelNonceUsesOnlyTheCallersVaultNonce() public {
+        vm.expectEmit(address(vault));
+        emit GaslessVault.NonceCancelled(ALICE, 0);
+
+        vm.prank(ALICE);
+        vault.cancelNonce();
+
+        assertEq(vault.nonces(ALICE), 1);
+        assertEq(vault.nonces(BOB), 0);
+        assertEq(token.nonces(ALICE), 0);
+    }
+
     // ═════════════════════════════════════════════════════════════════════
     // 5: SECURITY — Replay & Cross-Contract Protection
     // ═════════════════════════════════════════════════════════════════════

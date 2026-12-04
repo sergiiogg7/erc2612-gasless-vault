@@ -96,6 +96,7 @@ contract GaslessVault is EIP712, Nonces, ReentrancyGuard {
 
     event Deposited(address indexed depositor, uint256 amount);
     event Withdrawn(address indexed owner, address indexed to, uint256 amount);
+    event NonceCancelled(address indexed owner, uint256 nonce);
 
     // ═══════════════════════════════════════════════════════════════════════
     // CONSTRUCTOR
@@ -232,6 +233,16 @@ contract GaslessVault is EIP712, Nonces, ReentrancyGuard {
 
         // Interaction: transfer tokens
         token.safeTransfer(to, amount);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // CANCEL A SIGNED AUTHORIZATION
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /// @notice Cancel the caller's current vault nonce, invalidating any WithdrawAuthorization signed with it
+    /// @dev Does not affect the token's Permit nonce
+    function cancelNonce() external {
+        emit NonceCancelled(msg.sender, _useNonce(msg.sender));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
