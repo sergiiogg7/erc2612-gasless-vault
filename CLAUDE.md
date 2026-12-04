@@ -33,3 +33,4 @@ slither . --exclude-dependencies --config-file slither.config.json --fail-low   
 - Explain each concept before changing the code.
 - No commit or push without the owner's approval. Push right after each commit. No `Co-Authored-By` lines.
 - Never claim an audit. Real keys only in `.env` (ignored).
+- When an issue is fixed or found, update `SECURITY.md` (known issues, measures, invariants) in the same step.
