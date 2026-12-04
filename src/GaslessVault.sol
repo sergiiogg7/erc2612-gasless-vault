@@ -4,6 +4,8 @@ pragma solidity 0.8.24;
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {Nonces} from "@openzeppelin/contracts/utils/Nonces.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {PermitToken} from "./PermitToken.sol";
 
 /// @title GaslessVault — A Vault with Custom EIP-712 Signed Authorizations
@@ -54,7 +56,9 @@ import {PermitToken} from "./PermitToken.sol";
 ///   - Fields in declaration order
 ///   - Use Solidity types (address, uint256, bytes32, etc.)
 ///
-contract GaslessVault is EIP712, Nonces {
+contract GaslessVault is EIP712, Nonces, ReentrancyGuard {
+    using SafeERC20 for PermitToken;
+
     // ═══════════════════════════════════════════════════════════════════════
     // STATE
     // ═══════════════════════════════════════════════════════════════════════
@@ -107,13 +111,13 @@ contract GaslessVault is EIP712, Nonces {
     // ═══════════════════════════════════════════════════════════════════════
 
     /// @notice Deposit tokens into the vault (requires prior ERC20 approval)
-    function deposit(uint256 amount) external {
+    function deposit(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
 
         vaultBalanceOf[msg.sender] += amount;
-        token.transferFrom(msg.sender, address(this), amount);
-
         emit Deposited(msg.sender, amount);
+
+        token.safeTransferFrom(msg.sender, address(this), amount);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -136,17 +140,17 @@ contract GaslessVault is EIP712, Nonces {
     /// @param s ECDSA signature component for the permit signature
     function depositWithPermit(address owner, uint256 amount, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
         external
+        nonReentrant
     {
         if (amount == 0) revert ZeroAmount();
 
-        // Step 1: Use the permit signature to approve this vault
-        token.permit(owner, address(this), amount, deadline, v, r, s);
-
-        // Step 2: Transfer tokens from owner to vault
+        // Effects: credit the owner (reverted if either call below fails)
         vaultBalanceOf[owner] += amount;
-        token.transferFrom(owner, address(this), amount);
-
         emit Deposited(owner, amount);
+
+        // Interactions: use the permit signature to approve this vault, then pull the tokens
+        token.permit(owner, address(this), amount, deadline, v, r, s);
+        token.safeTransferFrom(owner, address(this), amount);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -154,14 +158,14 @@ contract GaslessVault is EIP712, Nonces {
     // ═══════════════════════════════════════════════════════════════════════
 
     /// @notice Withdraw your tokens from the vault
-    function withdraw(address to, uint256 amount) external {
+    function withdraw(address to, uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
         if (vaultBalanceOf[msg.sender] < amount) revert InsufficientVaultBalance();
 
         vaultBalanceOf[msg.sender] -= amount;
-        token.transfer(to, amount);
-
         emit Withdrawn(msg.sender, to, amount);
+
+        token.safeTransfer(to, amount);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -203,6 +207,7 @@ contract GaslessVault is EIP712, Nonces {
     /// @param s ECDSA signature component
     function withdrawBySig(address owner, address to, uint256 amount, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
         external
+        nonReentrant
     {
         // Check: deadline
         if (block.timestamp > deadline) revert DeadlineExpired();
@@ -223,10 +228,10 @@ contract GaslessVault is EIP712, Nonces {
         // Effects: update balance (nonce already incremented by _useNonce)
         vaultBalanceOf[owner] -= amount;
 
-        // Interaction: transfer tokens
-        token.transfer(to, amount);
-
         emit Withdrawn(owner, to, amount);
+
+        // Interaction: transfer tokens
+        token.safeTransfer(to, amount);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
