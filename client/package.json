@@ -1,0 +1,19 @@
+{
+  "name": "erc2612-gasless-vault-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "viem script that signs ERC-2612 and EIP-712 messages off-chain and relays them to GaslessVault on Anvil",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "demo": "tsx src/demo.ts"
+  },
+  "dependencies": {
+    "viem": "2.38.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.0",
+    "tsx": "4.19.2",
+    "typescript": "5.7.2"
+  }
+}

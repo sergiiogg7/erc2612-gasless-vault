@@ -21,3 +21,6 @@ docs/
 
 # Coverage
 lcov.info
+
+# Node (viem client)
+node_modules/
