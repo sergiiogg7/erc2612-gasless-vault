@@ -4,7 +4,7 @@ Vault operated with off-chain signatures (ERC-2612 `permit` and EIP-712). Takes 
 
 ## Scope
 
-Shared best practices, fix `permit` front-running and forced deposit, nonce cancellation, token received by interface, viem client verified on Anvil. No relayer fee. Anything else needs the owner's request.
+Shared best practices, fix `permit` front-running and forced deposit, nonce cancellation, viem client verified on Anvil. The vault works only with `PermitToken` (no token interface, owner decision). No relayer fee. Anything else needs the owner's request.
 
 ## Commands
 
@@ -29,7 +29,7 @@ slither . --exclude-dependencies --config-file slither.config.json --fail-low   
 
 ## Conventions
 
-- Custom errors, no `require` with strings. `SafeERC20`, `ReentrancyGuard` and Checks-Effects-Interactions (not applied yet).
+- Custom errors, no `require` with strings. `SafeERC20`, `ReentrancyGuard` and Checks-Effects-Interactions.
 - Explain each concept before changing the code.
 - No commit or push without the owner's approval. Push right after each commit. No `Co-Authored-By` lines.
 - Never claim an audit. Real keys only in `.env` (ignored).

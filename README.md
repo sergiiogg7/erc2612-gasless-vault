@@ -77,7 +77,6 @@ forge test
 
 ## Pending
 
-- Hardening: `SafeERC20`, `ReentrancyGuard` and a token received by interface.
 - Fixing `permit` front-running in `depositWithPermit`.
 - A function to cancel a signed authorization.
 - Unit, fuzz and invariant tests up to full coverage.

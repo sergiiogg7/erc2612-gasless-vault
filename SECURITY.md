@@ -13,7 +13,9 @@
 | EIP-712 domain bound to chain id and contract address | `EIP712` in both contracts |
 | Malleable signatures rejected | OpenZeppelin `ECDSA.recover` |
 | The recipient and the amount of a signed withdrawal are part of the signature | `WITHDRAW_TYPEHASH` |
-| Balances updated before tokens are transferred | `deposit`, `depositWithPermit`, `withdraw`, `withdrawBySig` |
+| Checks, Effects, Interactions: state is updated and events are emitted before external calls | `deposit`, `depositWithPermit`, `withdraw`, `withdrawBySig` |
+| `SafeERC20` for every token transfer | `GaslessVault` |
+| `nonReentrant` on every function that moves funds | `deposit`, `depositWithPermit`, `withdraw`, `withdrawBySig` |
 
 ## Invariants
 
@@ -31,13 +33,14 @@
 |---|---|---|---|
 | 1 | `depositWithPermit` reverts if someone sends the same `permit` to the token first (front-running) | The deposit is blocked; no funds are lost | Open |
 | 2 | A `Permit` signature for the vault authorizes an allowance, but whoever holds it can also decide to execute the deposit through `depositWithPermit` | Tokens are deposited, credited to the owner, with a signature that does not say "deposit" | Open |
-| 3 | The return value of `transfer` and `transferFrom` is not checked (no `SafeERC20`) | Safe with `PermitToken`, which reverts on failure; unsafe with a token that returns `false` | Open |
-| 4 | No `ReentrancyGuard` | No known exploit with `PermitToken`; required once other tokens are accepted | Open |
+| 3 | The return value of `transfer` and `transferFrom` is not checked (no `SafeERC20`) | No impact with `PermitToken`, the only supported token, which reverts on failure | Fixed: `SafeERC20` |
+| 4 | No `ReentrancyGuard` | No known exploit: `PermitToken` has no transfer callbacks | Fixed: `nonReentrant` |
 | 5 | No function to cancel a signed `WithdrawAuthorization` | The owner can only invalidate it by using that nonce with another authorization | Open |
 | 6 | The constructor does not reject the zero address as token | A wrong deployment produces an unusable vault | Open |
 
 ## Other limitations
 
+- The vault is written for `PermitToken` only. Other tokens are not supported.
 - Only externally owned accounts can sign: contract wallets (ERC-1271) are not supported.
 - Tokens sent to the vault with a plain `transfer` cannot be recovered.
 
