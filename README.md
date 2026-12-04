@@ -1,6 +1,6 @@
 # ERC-2612 Gasless Vault
 
-![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636) ![Foundry](https://img.shields.io/badge/Foundry-1.7.1-orange) ![Tests](https://img.shields.io/badge/tests-22-brightgreen) ![License](https://img.shields.io/badge/license-MIT-blue)
+![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636) ![Foundry](https://img.shields.io/badge/Foundry-1.7.1-orange) ![Tests](https://img.shields.io/badge/tests-24-brightgreen) ![License](https://img.shields.io/badge/license-MIT-blue)
 
 A token vault that users can operate with off-chain signatures: the user signs, and anyone else (a relayer) sends the transaction and pays the gas.
 
@@ -17,6 +17,7 @@ A token vault that users can operate with off-chain signatures: the user signs, 
 | `depositWithPermit` | Anyone | `Permit` (ERC-2612), under the **token's** EIP-712 domain |
 | `withdraw` | The owner | Nothing off-chain |
 | `withdrawBySig` | Anyone | `WithdrawAuthorization` (EIP-712), under the **vault's** domain |
+| `cancelNonce` | The owner | Nothing: it invalidates a signed `WithdrawAuthorization` |
 
 ## Gasless deposit flow
 
@@ -31,6 +32,8 @@ A token vault that users can operate with off-chain signatures: the user signs, 
 ```
 
 The ERC-2612 signature replaces the `approve` transaction. The owner needs no ETH.
+
+**Known limitation:** someone who copies the signature can send the `permit` to the token first and make this call revert. No funds are at risk. See [`SECURITY.md`](SECURITY.md).
 
 ## Usage example
 
@@ -77,8 +80,6 @@ forge test
 
 ## Pending
 
-- Fixing `permit` front-running in `depositWithPermit`.
-- A function to cancel a signed authorization.
 - Unit, fuzz and invariant tests up to full coverage.
 - Deploy scripts and a viem client for signing and relaying.
 

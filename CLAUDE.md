@@ -4,7 +4,7 @@ Vault operated with off-chain signatures (ERC-2612 `permit` and EIP-712). Takes 
 
 ## Scope
 
-Shared best practices, fix `permit` front-running and forced deposit, nonce cancellation, viem client verified on Anvil. The vault works only with `PermitToken` (no token interface, owner decision). No relayer fee. Anything else needs the owner's request.
+Shared best practices, nonce cancellation, viem client verified on Anvil. The vault works only with `PermitToken` (no token interface, owner decision). `permit` front-running in `depositWithPermit` is an accepted limitation, documented in `SECURITY.md` (owner decision): do not change it. No relayer fee. Anything else needs the owner's request.
 
 ## Commands
 
@@ -20,7 +20,7 @@ slither . --exclude-dependencies --config-file slither.config.json --fail-low   
 ## Architecture
 
 - `src/PermitToken.sol`: ERC-20 with ERC-2612 `permit` (OpenZeppelin `ERC20Permit`).
-- `src/GaslessVault.sol`: `deposit`, `depositWithPermit` (token's `Permit` signature), `withdraw`, `withdrawBySig` (the vault's own EIP-712 `WithdrawAuthorization`).
+- `src/GaslessVault.sol`: `deposit`, `depositWithPermit` (token's `Permit` signature), `withdraw`, `withdrawBySig` (the vault's own EIP-712 `WithdrawAuthorization`), `cancelNonce` (invalidates it).
 - The token and the vault have different EIP-712 domains and separate nonces.
 
 ## Tests
