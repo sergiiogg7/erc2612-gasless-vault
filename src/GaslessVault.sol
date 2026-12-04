@@ -7,7 +7,6 @@ import {Nonces} from "@openzeppelin/contracts/utils/Nonces.sol";
 import {PermitToken} from "./PermitToken.sol";
 
 /// @title GaslessVault — A Vault with Custom EIP-712 Signed Authorizations
-/// @author Blockchain Accelerator - Jose Cruz
 /// @notice This contract demonstrates CUSTOM EIP-712 typed data beyond ERC-2612 Permit,
 /// using OpenZeppelin's EIP712, ECDSA, and Nonces contracts.
 ///

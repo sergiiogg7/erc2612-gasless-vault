@@ -5,7 +5,6 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 
 /// @title PermitToken — ERC20 with ERC-2612 Permit (Gasless Approvals via EIP-712)
-/// @author Blockchain Accelerator - Jose Cruz
 /// @notice An ERC20 token that implements ERC-2612 Permit using OpenZeppelin's standard.
 ///
 /// ══════════════════════════════════════════════════════════════════════════════
