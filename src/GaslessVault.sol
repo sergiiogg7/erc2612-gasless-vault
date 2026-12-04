@@ -89,6 +89,7 @@ contract GaslessVault is EIP712, Nonces, ReentrancyGuard {
     error InvalidWithdrawSignature();
     error InsufficientVaultBalance();
     error ZeroAmount();
+    error ZeroAddress();
 
     // ═══════════════════════════════════════════════════════════════════════
     // EVENTS
@@ -104,6 +105,7 @@ contract GaslessVault is EIP712, Nonces, ReentrancyGuard {
 
     /// @param _token The PermitToken this vault accepts
     constructor(PermitToken _token) EIP712("GaslessVault", "1") {
+        if (address(_token) == address(0)) revert ZeroAddress();
         token = _token;
     }
 
@@ -160,6 +162,7 @@ contract GaslessVault is EIP712, Nonces, ReentrancyGuard {
 
     /// @notice Withdraw your tokens from the vault
     function withdraw(address to, uint256 amount) external nonReentrant {
+        if (to == address(0)) revert ZeroAddress();
         if (amount == 0) revert ZeroAmount();
         if (vaultBalanceOf[msg.sender] < amount) revert InsufficientVaultBalance();
 
@@ -212,6 +215,7 @@ contract GaslessVault is EIP712, Nonces, ReentrancyGuard {
     {
         // Check: deadline
         if (block.timestamp > deadline) revert DeadlineExpired();
+        if (to == address(0)) revert ZeroAddress();
         if (amount == 0) revert ZeroAmount();
         if (vaultBalanceOf[owner] < amount) revert InsufficientVaultBalance();
 
